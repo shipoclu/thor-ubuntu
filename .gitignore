@@ -1,54 +1,96 @@
-# Historical local-only direct boot experiment
-/appliance/
-
-# Build, download, and deployment outputs
-out/
-downloads/
-build/
-artifacts/
+# Local editor metadata and caches
+.DS_Store
+._*
+*.swp
+*~
+.idea/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.venv/
 *.log
+
+# Build directories and packaged outputs
+build/
+out/
+dist/
+target/
+artifacts/
+artifacts-*/
+downloads/
+*.o
+*.a
+*.so
+*.so.*
+*.dylib
+*.bin
+*.ko
+*.spv
+*.dSYM/
+*.app/
+*.bundle/
+*.driver/
+*.kext/
+*.dmg
+*.ipsw
+*.pkg
 *.img
 *.img.*
+*.iso
 *.raw
 *.qcow2
-*.iso
-*.ipsw
-*.dmg
+*.vmdk
 *.zip
 *.tar
 *.tar.*
 *.tgz
-*.ko
-*.dtb
-*.bin
-*.app/
-*.driver/
-*.bundle/
 
-# Credentials and device-specific configuration
-.ssh/
-.gnupg/
+# Private keys, login files, and local device provisioning
 .env
 .env.*
+.ssh/
+.gnupg/
+.secrets/
 authorized_keys
 authorized_keys.*
 thor-authorized-keys
 ssh_host_*
 id_rsa*
+id_dsa*
+id_ecdsa*
 id_ed25519*
 *.pem
 *.key
+*.p12
+*.pfx
+*.p8
+*.ppk
+*.jks
+*.keystore
 *.pub
+credentials.json
+credentials.local.*
+secrets.local.*
+local-login*.txt
 *.nmconnection
 90-NM-*.yaml
-xnulinux-wifi.json
-credentials.json
-local-login.txt
-local-login-*.txt
+90-NM-*.yml
 wpa_supplicant*.conf
-/sd-boot/**/Image
+xnulinux-wifi.json
 
-# Historical standalone direct-display boot integration
+# Abandoned local experiments
+/appliance/
 /console/
+/DIRECT-BOOT-TODO.yaml
+
+# Disk assembly and deployment outputs
+/sd-boot/**/Image
+/sd-boot/**/Image.gz
+*.dtb
+*.dtbo
+*.partial
+*.in-progress
+*.verified
+/guest-seed/
+/xnulinux-modules/
+root-members

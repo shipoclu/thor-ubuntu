@@ -1,5 +1,10 @@
 # AYN Thor Ubuntu USB image
 
+## Use at your own risk
+
+I take no responsibility for how you use this software or for any damage it
+causes, including breaking your system or erasing all your data.
+
 The image combines Canonical's Ubuntu Base 26.04.1 LTS ARM64 root filesystem,
 the `7.2.0-ayn-thor` kernel, and firmware from the Thor's running ROCKNIX
 installation. It has systemd, NetworkManager, and OpenSSH and boots to a text
