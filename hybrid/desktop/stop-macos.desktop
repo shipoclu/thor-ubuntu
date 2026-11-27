@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Stop macOS
+Comment=Stop the hosted macOS session and close its displays
+Exec=/opt/xnulinux/thor-host-dual-restore/desktop/session stop
+Icon=media-playback-stop
+Terminal=false

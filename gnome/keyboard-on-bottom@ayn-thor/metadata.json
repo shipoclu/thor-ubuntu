@@ -1,0 +1,7 @@
+{
+  "uuid": "keyboard-on-bottom@ayn-thor",
+  "name": "Thor Bottom-Screen Keyboard",
+  "description": "Shows the GNOME on-screen keyboard on the AYN Thor's lower display.",
+  "shell-version": ["50"],
+  "version": 1
+}

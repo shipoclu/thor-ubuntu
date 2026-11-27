@@ -1,0 +1,10 @@
+[Unit]
+Description=macOS viewer on the Thor upper panel
+PartOf=graphical-session.target
+ConditionPathExists=/sys/module/xnu/parameters/fb_dump
+
+[Service]
+Environment=GDK_BACKEND=wayland
+ExecStart=%h/.local/bin/xnu-view --monitor DSI-2
+Restart=on-failure
+RestartSec=3

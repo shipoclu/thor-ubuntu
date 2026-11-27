@@ -1,0 +1,11 @@
+[Unit]
+Description=Forward both Thor digitizers to hosted macOS
+ConditionPathExists=/sys/module/xnu/parameters/input_in
+
+[Service]
+ExecStart=/opt/xnulinux/thor-host-dual-restore/thor-multitouch --panel both
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/tmp/xnu-input

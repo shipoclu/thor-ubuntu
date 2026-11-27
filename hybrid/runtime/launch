@@ -1,0 +1,96 @@
+#!/bin/bash
+set -euo pipefail
+action=${1:-check}
+uid=$(id -u)
+[[ $uid == 1000 && $(id -un) == ubuntu ]] || { echo "Run as ubuntu in the Thor login session." >&2; exit 1; }
+base=/opt/xnulinux/thor-dual-2149246143a8b58f206430fd664955e8cf12d533624be441f51de2d12b9dbbe2
+kit=/opt/xnulinux/thor-host-dual-restore
+view=/var/tmp/thor-dual-view.sXFZmWuZ
+web=/var/tmp/xnulinux-msm.SHcgf1u6/guest
+unit=xnulinux-view-thor.service
+saved="$HOME/.local/state/xnulinux-dual"
+export XDG_RUNTIME_DIR="/run/user/$uid"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+drop="$XDG_RUNTIME_DIR/systemd/user/$unit.d/zzzz-thor-host-dual.conf"
+case $(uname -r) in
+  7.2.0-ayn-thor) cfg="$kit/dual-old.conf";;
+  7.2.0-ayn-thor-lvm1) cfg="$kit/dual-lvm1.conf";;
+  *) echo "Unknown kernel release $(uname -r)" >&2; exit 2;;
+esac
+export XNULINUX_CONFIG="$cfg"
+boot="$base/scripts/xnulinux-boot.sh"
+overlay() {
+  printf '%s\n' '[Service]' 'Environment=XNULINUX_VERIFY_BADGES=0' 'ExecStart=' \
+      "ExecStart=/usr/bin/python3 $view/view-with-badges.py --monitor DSI-2 --frame-socket /run/xnulinux-thor-frames.sock --raw-fallback --frames-lower /run/xnulinux-thor-frames-lower.sock"
+}
+case "$action" in
+  capture)
+    [[ -d "$view" ]]
+    mkdir -p "$saved"
+    if [[ -f "$view/upper-legacy-input" ]]; then mode=legacy; else mode=tagged; fi
+    printf '%s\n' "$mode" > "$saved/input-mode.new"
+    mv "$saved/input-mode.new" "$saved/input-mode"
+    echo "Saved viewer input mode: $mode"; exit;;
+  stop) exec bash "$boot" stop;;
+  guest-session) exec bash "$kit/guest-ready";;
+  restore-view)
+    if [[ -f "$drop" ]]; then
+      cmp -s "$drop" <(overlay) || { echo "Unexpected overlay contents: $drop" >&2; exit 1; }
+      rm -- "$drop"
+      systemctl --user daemon-reload
+      systemctl --user restart "$unit"
+    fi
+    exit;;
+  check|start) ;;
+  *) echo "Usage: $0 {check|capture|start|stop|restore-view|guest-session}" >&2; exit 2;;
+esac
+if [[ -d /sys/module/xnu ]]; then
+    image=$(bash -c '. "$XNULINUX_CONFIG"; printf "%s" "$IMAGE"')
+    [[ $(cat /sys/module/xnu/parameters/image) == "$image" ]]
+    [[ $(cat /sys/module/xnu/parameters/disk_bytes) == 50000000000 ]]
+    [[ $(cat /sys/module/xnu/parameters/bootargs) == *xnu_dual_display=1* ]]
+else
+    bash "$boot" --check
+fi
+[[ $action == start ]] || exit 0
+# Do not start an unfinished system-image clone or replace a running guest.
+# xnulinux-boot.sh has validated the enrolled macOS LV and its Apple GPT.
+[[ -S "$XDG_RUNTIME_DIR/bus" && -S "$XDG_RUNTIME_DIR/wayland-0" ]]
+[[ -d "$web" && -f "$saved/input-mode" ]]
+mode=$(<"$saved/input-mode")
+[[ $mode == legacy || $mode == tagged ]]
+mkdir -p "$view"
+for file in view-with-badges.py badges.py; do
+    if [[ -e "$view/$file" ]]; then
+        cmp "$kit/$file" "$view/$file"
+    else
+        install -m644 "$kit/$file" "$view/$file"
+    fi
+done
+# Start with a working pointer until guest-ready confirms tagged input.
+touch "$view/upper-legacy-input"
+if [[ ! -d /sys/module/xnu ]]; then bash "$boot"; fi
+[[ -S /run/xnulinux-thor-frames.sock && -S /run/xnulinux-thor-frames-lower.sock ]]
+if ! systemctl is-active --quiet xnulinux-turnip-transfer; then
+    sudo -n systemd-run --quiet --collect --unit=xnulinux-turnip-transfer --uid=ubuntu \
+        /usr/bin/python3 -m http.server 18489 --bind 192.168.77.1 --directory "$web"
+fi
+systemctl --user start xnulinux-audio.service
+mkdir -p "$(dirname "$drop")"
+if [[ -e "$drop" ]]; then cmp -s "$drop" <(overlay); else overlay > "$drop"; fi
+systemctl --user daemon-reload
+systemctl --user restart "$unit"
+for _ in $(seq 1 35); do
+  pid=$(systemctl --user show "$unit" -p MainPID --value)
+  inv=$(systemctl --user show "$unit" -p InvocationID --value)
+  if [[ $pid -gt 0 && -n $inv ]] && sudo -n grep -Fzxq XNULINUX_VERIFY_BADGES=0 "/proc/$pid/environ"; then
+    log=$(journalctl --user "_SYSTEMD_INVOCATION_ID=$inv" -o cat --no-pager)
+    if [[ $log == *"Fullscreen on DSI-2, verified surface"* && $log == *"Fullscreen on DSI-1, verified surface"* ]]; then
+      echo "Confirmed upper/lower GTK placement with badges disabled. Input mode $mode; profile $cfg."
+      exec bash "$kit/guest-ready"
+    fi
+  fi
+  sleep 1
+done
+echo 'Guest started; GTK verification pending. Check journalctl --user -u xnulinux-view-thor.' >&2
+exit 1

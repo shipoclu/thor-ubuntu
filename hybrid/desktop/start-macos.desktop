@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Start macOS
+Comment=Start the hosted macOS session and open both displays
+Exec=/opt/xnulinux/thor-host-dual-restore/desktop/session start
+Icon=media-playback-start
+Terminal=false

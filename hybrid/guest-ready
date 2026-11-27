@@ -1,0 +1,42 @@
+#!/bin/bash
+# Called as ubuntu after the hosted guest and private HTTP transfer service start.
+set -euo pipefail
+kit=/opt/xnulinux/thor-host-dual-restore
+web=/var/tmp/xnulinux-msm.SHcgf1u6/guest
+hash=$(sha256sum "$kit/guest-session.sh" | cut -d' ' -f1)
+name="thor-guest-session-${hash:0:16}"
+install -m644 "$kit/guest-session.sh" "$web/$name"
+layout_hash=$(sha256sum "$kit/display-layout" | cut -d' ' -f1)
+layout_name="thor-display-layout-${layout_hash:0:16}"
+install -m644 "$kit/display-layout" "$web/$layout_name"
+touch_hash=$(sha256sum "$kit/touch-lab.zip" | cut -d' ' -f1)
+install -m644 "$kit/touch-lab.zip" "$web/thor-touch-lab-${touch_hash:0:16}.zip"
+firefox_hash=$(sha256sum "$kit/firefox.zip" | cut -d' ' -f1)
+firefox_asset=$web/thor-firefox-${firefox_hash:0:16}.zip
+if [[ ! -f $firefox_asset ]]; then
+    install -m644 "$kit/firefox.zip" "$firefox_asset"
+fi
+# Wait for this hosted boot's console job before writing a single guest command.
+# Keep the command short enough for the guest TTY. The digest is checked by the guest.
+since=$(date -u -d '5 minutes ago' '+%F %T')
+for _ in $(seq 1 100); do
+  if sudo journalctl -k --utc -q --since "$since UTC" -n1 -g 'darwin console: xnulinux#' -o cat | grep -q 'xnulinux#'; then break; fi
+  sleep 2
+done
+since=$(date -u '+%F %T')
+printf '%s\n' "f=\$(mktemp /tmp/thor-restore.XXXXXXXX) && curl -fsS --max-time 15 http://192.168.77.1:18489/$name -o \"\$f\" && echo \"$hash  \$f\" | shasum -a 256 -c && bash \"\$f\" '$layout_hash' '$touch_hash' '$firefox_hash'; rm -f \"\$f\"" >> /var/tmp/console-in
+for _ in $(seq 1 100); do
+  note=$(sudo journalctl -k --utc -q --since "$since UTC" -n1 -g 'darwin console: THOR_HOST_(RESTORED_(TAGGED|LEGACY)_POINTER|ARRANGEMENT_PENDING)$' -o cat || [[ $? == 1 ]])
+  if [[ -n $note ]]; then
+    echo "$note"
+    if [[ $note == *RESTORED_TAGGED_POINTER &&
+          $(<"$HOME/.local/state/xnulinux-dual/input-mode") == tagged ]]; then
+      rm -f /var/tmp/thor-dual-view.sXFZmWuZ/upper-legacy-input
+    fi
+    [[ $note != *ARRANGEMENT_PENDING ]]
+    exit
+  fi
+  sleep 2
+done
+echo "Guest did not confirm its display arrangement; retry the guest-session action after login." >&2
+exit 1

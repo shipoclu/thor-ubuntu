@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(id -u) == 1000 && $(id -un) == ubuntu ]] || exit 0
+source=/opt/xnulinux/thor-host-dual-restore/desktop
+target=$(xdg-user-dir DESKTOP)
+for name in start-macos.desktop stop-macos.desktop; do
+    path=$target/$name
+    if [[ -f $path && -x $path && ! -L $path ]] && cmp -s "$source/$name" "$path"; then
+        gio set -t string "$path" metadata::trusted true
+    fi
+done

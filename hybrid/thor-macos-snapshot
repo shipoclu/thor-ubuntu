@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+vg=thorhybrid
+disk=/dev/$vg/macos
+usage() {
+    echo "Usage: $0 status | take NAME | restore NAME" >&2
+    exit 2
+}
+[[ $EUID == 0 ]] || { echo 'Run with sudo.' >&2; exit 1; }
+case ${1:-} in
+    status)
+        [[ $# == 1 ]] || usage
+        exec lvs -o lv_name,origin,lv_size,segtype,data_percent,metadata_percent "$vg";;
+    take|restore)
+        [[ $# == 2 && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,47}$ ]] || usage;;
+    *) usage;;
+esac
+[[ ! -d /sys/module/xnu ]] || { echo 'Shut down macOS before taking or restoring a snapshot.' >&2; exit 1; }
+read -r vg_uuid expected_uuid < <(python3 - <<'PY'
+import json
+with open('/etc/xnulinux/appliance-pv.json') as source:
+    spec = json.load(source)
+print(spec['vg_uuid'], spec['guest_lv_uuid'])
+PY
+)
+read -r actual_vg actual_uuid segment < <(lvs --noheadings -o vg_uuid,lv_uuid,segtype "$disk")
+[[ $actual_vg == "$vg_uuid" && $actual_uuid == "$expected_uuid" && $segment == thin ]]
+snapshot=macos-$2
+if [[ $1 == restore ]]; then
+    read -r origin_uuid < <(lvs --noheadings -o origin_uuid "$vg/$snapshot")
+    [[ $origin_uuid == "$expected_uuid" ]] || { echo 'Snapshot is not a direct rollback point for macOS.' >&2; exit 1; }
+    lvchange -an "$vg/$snapshot"
+fi
+blockdev --flushbufs "$disk"
+lvchange -an "$disk"
+trap 'lvchange -ay "$disk"' EXIT
+case $1 in
+    take) lvcreate --snapshot --name "$snapshot" "$disk";;
+    restore) lvconvert --mergethin "$vg/$snapshot";;
+esac

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Enable Thor macOS desktop launchers
+Exec=/opt/xnulinux/thor-host-dual-restore/desktop/trust
+OnlyShowIn=GNOME;
+NoDisplay=true

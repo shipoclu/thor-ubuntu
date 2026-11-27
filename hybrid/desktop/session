@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+case ${1:-} in
+    start|stop) action=$1;;
+    *) exit 2;;
+esac
+kit=/opt/xnulinux/thor-host-dual-restore
+state=${XDG_STATE_HOME:-$HOME/.local/state}/xnulinux-dual
+mkdir -p "$state"
+
+notify() {
+    notify-send 'macOS' "$1" || true
+}
+
+stop_lock=$XDG_RUNTIME_DIR/xnulinux-desktop-stop.lock
+if [[ $action == stop ]]; then
+    exec 8>"$stop_lock"
+    if ! flock -n 8; then
+        notify 'Shutdown already in progress.'
+        exit 0
+    fi
+fi
+
+exec 9>"$XDG_RUNTIME_DIR/xnulinux-desktop-session.lock"
+if [[ $action == start ]]; then
+    if ! flock -n "$stop_lock" true; then
+        notify 'Shutdown already in progress.'
+        exit 0
+    fi
+    if ! flock -n 9; then
+        notify 'macOS is already starting or reconnecting.'
+        exit 0
+    fi
+else
+    if ! flock -n 9; then
+        notify 'Shutdown queued until macOS finishes starting or reconnecting.'
+        flock 9
+    fi
+    if [[ -d /sys/module/xnu ]]; then
+        notify 'Shutting down now.'
+    else
+        notify 'macOS is already stopped.'
+    fi
+fi
+
+log=$state/desktop-$action.log
+if "$kit/launch" "$action" >"$log" 2>&1 8>&- 9>&-; then
+    if [[ $action == stop ]]; then systemctl --user stop xnulinux-view-thor.service; fi
+else
+    status=$?
+    notify-send --urgency=critical 'macOS' "Could not $action macOS. See $log."
+    exit "$status"
+fi

@@ -1,0 +1,54 @@
+# Historical local-only direct boot experiment
+/appliance/
+
+# Build, download, and deployment outputs
+out/
+downloads/
+build/
+artifacts/
+__pycache__/
+*.pyc
+*.log
+*.img
+*.img.*
+*.raw
+*.qcow2
+*.iso
+*.ipsw
+*.dmg
+*.zip
+*.tar
+*.tar.*
+*.tgz
+*.ko
+*.dtb
+*.bin
+*.app/
+*.driver/
+*.bundle/
+
+# Credentials and device-specific configuration
+.ssh/
+.gnupg/
+.env
+.env.*
+authorized_keys
+authorized_keys.*
+thor-authorized-keys
+ssh_host_*
+id_rsa*
+id_ed25519*
+*.pem
+*.key
+*.pub
+*.nmconnection
+90-NM-*.yaml
+xnulinux-wifi.json
+credentials.json
+local-login.txt
+local-login-*.txt
+wpa_supplicant*.conf
+/sd-boot/**/Image
+
+# Historical standalone direct-display boot integration
+/console/
